@@ -8,7 +8,11 @@
 > objects in **arrangements that were never captured**, with their shadows.
 > In a Blender mirror of the protocol (one session so far) the desk lamp is located to **2 cm**, and on three held-out
 > arrangements the shadow region reaches **34.1 dB** against 19.1 dB without shadows and 34.6 dB with the true shadow
-> map. This page records the state of the work, including what does not work yet. The capture / benchmark code is here;
+> map. On the public example of ComGS (SynCom attic scene, lights fitted from two objects, a third object held out) the
+> shadow region scores 27.4 / 26.0 / 20.0 dB against 22.0 / 20.9 / 18.6 dB for ComGS with traced shadows: clearly
+> better on two objects, no better on the third, where the two fitting objects are in line with the lamp. The inputs
+> differ: ComGS sees only the empty scene, we also use the two extra captures.
+> This page records the state of the work, including what does not work yet. The capture / benchmark code is here;
 > the reconstruction and light-fitting code will be released with the paper.
 
 ![held-out arrangement](assets/compare_heldout.gif)
@@ -17,7 +21,7 @@
 右：真值（Blender 渲染）。完整视频：[assets/compare_heldout.mp4](assets/compare_heldout.mp4)。
 Left: objects simply placed, no shadows. Middle: ours, shadows from the recovered lights. Right: ground truth.*
 
-**状态（2026-12-12）**：虚拟测试跑通了一个场景；真实拍摄尚未开始；论文未写。下面的数字都只来自这一个虚拟场景。
+**状态（2026-12-12）**：虚拟测试跑通了一个场景；在 ComGS 公开的例子上做了一次三个物体的轮换验证；真实拍摄尚未开始；论文未写。
 
 ## 研究的问题
 
@@ -72,7 +76,8 @@ desk brightness relative to the empty desk (the true shadows).*
 
 ### 目前不行的地方
 
-- **只有一个虚拟场景，没有真实照片。** 这是最大的缺口。
+- **只有一个虚拟场景和一个公开的合成场景，没有真实照片。** 这是最大的缺口。
+- **灯的位置在物体与灯共线时定不准**（见下面阁楼场景的水壶一例）。
 - **物体本身是弱项**：物体在拍摄位置是 28 dB，换位置后只有 19 dB（烘焙进去的明暗没有被正确重打光，表面有斑块）。
   这一部分准备改用已有的可重打光物体重建方法（[ComGS](https://github.com/NJU-3DV/ComGS)），本项目只保留"从影子反推灯"。
 - **影子外的桌面掉了约 5 dB**（43.5 → 38.6）：灯光模型在本该不变的地方也改了约百分之一的亮度。
@@ -80,6 +85,49 @@ desk brightness relative to the empty desk (the true shadows).*
 - 只处理了落在桌面上的影子，没有处理物体落在物体上的影子。
 - 空桌的 42.7 dB 重建用了"整个房间内部是空的"这个条件；只清理相机圈以内是 37.2 dB。
 - 试过没用的：把物体做成实心体素再投影（影子图误差 0.116 → 0.175）；给物体内部填不透明高斯（分数不变，有色斑）。
+
+## 在 ComGS 公开的例子上（SynCom 阁楼场景，2026-12-12）
+
+[ComGS](https://github.com/NJU-3DV/ComGS)（NJU-3DV，ICLR 2026）的合成数据集 SynCom 里，同一个阁楼场景分别单独摆过瓶子、水壶、马，
+位置各不相同，并给出了真值图。这正好是本项目采集流程的缩小版：没有物体的场景是"空桌"，每个物体的一组照片是一次"加一个物体"。
+
+做法：每次用**两个物体的影子**反推灯，预测**第三个物体**的影子，和它的 72 张真值图比；三个物体轮流当测试对象，
+测试物体的照片不参加拟合。场景和物体的高斯、物体本身的重打光都直接用 ComGS 的结果，只把桌面上的影子换成本方法的。
+ComGS 按作者脚本里这几个例子的设置运行（作者提供的灯光图，探针版和光线追踪版各一次）。
+
+![attic bottle](assets/attic_bottle.jpg)
+
+*测试对象是瓶子（灯由水壶和马的影子反推）。四栏的视频：[assets/attic_bottle.mp4](assets/attic_bottle.mp4)（没有影子 | ComGS | 本方法 | 真值）。*
+
+桌面影子区 PSNR / dB：
+
+| 测试对象 | 没有影子 | ComGS（探针） | ComGS（光线追踪） | 反推的面光源 | 上限：真实的影子图 | 反推的灯离可见的油灯 |
+|---|---|---|---|---|---|---|
+| 马 | 16.5 | 20.6 | 22.0 | **27.4** | 27.6 | 0.03 |
+| 瓶子 | 15.8 | 18.6 | 20.9 | **26.0** | 29.5 | 0.04 |
+| 水壶 | 13.6 | **20.2** | 18.6 | 20.0 | 24.3 | 0.38 |
+
+整张图的 PSNR 三例平均：本方法 26.4，ComGS 光线追踪 26.0，ComGS 探针 25.7（影子只占画面的一小块）。
+距离的单位是场景单位；作为参照，三个物体高 0.27–0.39。
+
+![attic shadow maps](assets/attic_shadow_maps.jpg)
+
+*从正上方看的影子（桌面亮度 ÷ 没有物体的场景）。每行一个测试对象；最后一列是从真值图测出的影子。
+Shadows seen from above, one held-out object per row; last column measured from the ground-truth pictures.*
+
+读这张表要注意：
+
+- **输入不一样。** ComGS 只看没有物体的场景，灯光是扩散模型补出来的环境光图；本方法多用了两组放了别的物体的照片。
+  这是本方法的前提，不是同等条件下的比较。
+- **水壶一例没有更好。** 用来反推的瓶子和马，与油灯几乎在一条直线上（从灯看过去方向只差 0.1°），灯沿这条线的远近定不下来，
+  反推的灯偏了 0.38，预测的影子方向明显歪了（上图第三行）。原因是按坐标算出来的，还没有用不共线的摆法验证。
+  对采集的含义：物体从灯的方向看要散开。
+- 只处理落在桌面这一个平面上的影子；ComGS 能给任意表面加影子。
+- 一个场景、三个物体。
+- SynCom 的 PNG 是压过高光的色调，不是普通 sRGB。这里先从数据集的线性 EXR 和 PNG 的对应关系学出色调曲线
+  （平均误差 0.3–0.6 %），还原成线性光之后再求"真值 ÷ 没有物体的场景"。
+- "可见的油灯位置"是从真值图里过曝像素对应的表面点估计的，不是数据集的标注。
+- 所有分数都是本项目自己算的，不是 ComGS 论文里的数字。
 
 ## 此前在真实照片上的结果（删除物体，早期的灯光模型）
 
