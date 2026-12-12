@@ -177,35 +177,44 @@ scene" therefore has extra patches there, at the same place in every picture set
 
 Item 1 alone is not enough: used alone, the search stops half-way and two cases get worse (bottle 23.4, kettle 19.0).
 
-**A separate variant: when the lamp is visible in the pictures, use its place.** The place is taken from the surface
-points of the burnt-out pixels in the two picture sets used for the fit; the light is kept within 0.1 of it, and the
-shadows only decide its size, shape and strength. This variant uses one more condition, so it is listed separately.
+Both versions find the light from shadows only. The place of the oil lamp that is visible in the pictures takes no
+part in the computation; it is only the answer key for measuring the error.
 
 PSNR of the shadow region on the table / dB:
 
-| Held-out object | ComGS (probes) | ComGS (traced) | First version | **Second version (shadows only)** | First version + visible lamp | Upper bound: true shadow map |
-|---|---|---|---|---|---|---|
-| Horse | 20.6 | 22.0 | 27.4 | **27.3** | 27.3 | 27.6 |
-| Bottle | 18.6 | 20.9 | 26.0 | **28.0** | 27.7 | 29.5 |
-| Kettle | 20.2 | 18.6 | 20.0 | **21.3** | 24.5 | 24.3 |
-| Recovered light to the visible oil lamp (horse / bottle / kettle) | | | 0.03 / 0.04 / 0.38 | 0.05 / 0.01 / 0.26 | kept within 0.1 | |
+| Held-out object | ComGS (probes) | ComGS (traced) | First version | **Second version** | Upper bound: true shadow map |
+|---|---|---|---|---|---|
+| Horse | 20.6 | 22.0 | 27.4 | **27.3** | 27.6 |
+| Bottle | 18.6 | 20.9 | 26.0 | **28.0** | 29.5 |
+| Kettle | 20.2 | 18.6 | 20.0 | **21.3** | 24.3 |
 
-Whole-picture PSNR, mean of the three cases: first version 26.4, second version 26.5, with the visible lamp 26.6.
+Whole-picture PSNR, mean of the three cases: first version 26.4, second version 26.5.
+
+Recovered light to the visible oil lamp (scene units; the objects are 0.27–0.39 high):
+
+| Objects used for the fit | First version | Second version |
+|---|---|---|
+| Bottle + kettle (horse held out) | 0.03 | 0.05 |
+| Kettle + horse (bottle held out) | 0.04 | 0.01 |
+| Bottle + horse, in line with the lamp (kettle held out) | 0.38 | 0.26 |
+| All three | 0.34 | **0.08** |
+
+With all three objects the offset drops from 0.34 to 0.08; for the collinear pair only from 0.38 to 0.26.
 
 ![attic shadow maps, versions](assets/attic_shadow_maps_v2.jpg)
 
 *Shadows seen from above, one held-out object per row (horse, bottle, kettle). Kettle row: the shadow of the first
-version points in the wrong direction, the second version less so, and with the visible lamp it matches the truth.*
+version points in the wrong direction, the second version less so; it still does not match the truth.*
 
 Limits of this subsection:
 
 - **With the second version the kettle is only 1.1 dB above ComGS with probes**, and the light is still off by 0.26.
   The fit error where the search stops and at the true place differ by 1 % (0.00181 against 0.00183); two collinear
   objects cannot tell these two places apart.
-- The visible-lamp variant only applies when the lamp is in the pictures. Its 24.5 for the kettle is slightly above
-  the "upper bound" column because that column uses the measured shadow map, which has its own noise.
-- The second version and the visible lamp were not tested together; the second version was not re-run on the virtual
-  desk scene above; the table of 7 combinations is from the first version and was not repeated with the second.
+- The second version needs at least two picture sets (they are compared with each other); it cannot be used with a
+  single object.
+- The second version was not re-run on the virtual desk scene above; the table of 7 combinations is from the first
+  version, and the second version was run on 4 of them only (the three pairs and all three objects).
 - The DINOv2 and OpenVLA tests in the next section use the pictures of the first version and were not re-run.
 - Tried without success: judging from the fit error whether the light is pinned down (the collinear pair looked more
   certain than the two well-determined pairs); an upright tube instead of a disc as the light's shape; letting the

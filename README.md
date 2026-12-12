@@ -13,8 +13,8 @@
 > map. On the public example of ComGS (SynCom attic scene, lights fitted from two objects, a third object held out) the
 > shadow region scores 27.3 / 28.0 / 21.3 dB (second version of the fit, shadows only) against 22.0 / 20.9 / 20.2 dB
 > for the better of the two ComGS variants; the third case stays weak because its two fitting objects are in line with
-> the lamp (light still 0.26 scene units off). When the lamp is visible in the pictures and its place is taken from
-> them, that case reaches 24.5 dB. The first version of the fit scored 27.4 / 26.0 / 20.0 dB; the feature and policy
+> the lamp (light still 0.26 scene units off). Fitted from all three objects, the light lands 0.08 from the lamp
+> (first version 0.34). The lamp's place is never an input, only the answer key. The first version of the fit scored 27.4 / 26.0 / 20.0 dB; the feature and policy
 > tests below were run with it. The inputs
 > differ: ComGS sees only the empty scene, we also use the two extra captures. Measured with DINOv2 features on whole
 > pictures the gain is small (distance to the true picture 122.9 without shadows, 123.4 ComGS traced, 117.4 ours, 114.3
@@ -168,32 +168,40 @@ Shadows seen from above, one held-out object per row; last column measured from 
 
 只做第 1 条不够：单独用它时搜索卡在半路，两例反而变差（瓶子 23.4，水壶 19.0）。
 
-**另一个版本：灯在画面里看得见时，用它的位置。** 位置取自参加拟合的那两组照片里过曝像素对应的表面点，
-灯被限制在这个位置 0.1 以内，影子只用来定它的大小、形状和强度。这个版本多用了一个条件，所以单独列出。
+两版都只用影子找灯。画面里那盏看得见的油灯的位置不参加计算，只当答案用来量误差。
 
 桌面影子区 PSNR / dB：
 
-| 测试对象 | ComGS（探针） | ComGS（光线追踪） | 第一版 | **第二版（只用影子）** | 第一版 + 看得见的灯 | 上限：真实的影子图 |
-|---|---|---|---|---|---|---|
-| 马 | 20.6 | 22.0 | 27.4 | **27.3** | 27.3 | 27.6 |
-| 瓶子 | 18.6 | 20.9 | 26.0 | **28.0** | 27.7 | 29.5 |
-| 水壶 | 20.2 | 18.6 | 20.0 | **21.3** | 24.5 | 24.3 |
-| 灯离可见的油灯（马 / 瓶子 / 水壶） | | | 0.03 / 0.04 / 0.38 | 0.05 / 0.01 / 0.26 | 限制在 0.1 以内 | |
+| 测试对象 | ComGS（探针） | ComGS（光线追踪） | 第一版 | **第二版** | 上限：真实的影子图 |
+|---|---|---|---|---|---|
+| 马 | 20.6 | 22.0 | 27.4 | **27.3** | 27.6 |
+| 瓶子 | 18.6 | 20.9 | 26.0 | **28.0** | 29.5 |
+| 水壶 | 20.2 | 18.6 | 20.0 | **21.3** | 24.3 |
 
-整张图的 PSNR 三例平均：第一版 26.4，第二版 26.5，加看得见的灯 26.6。
+整张图的 PSNR 三例平均：第一版 26.4，第二版 26.5。
+
+反推出的灯离可见的油灯（场景单位，物体高 0.27–0.39）：
+
+| 用来反推的物体 | 第一版 | 第二版 |
+|---|---|---|
+| 瓶子 + 水壶（测试对象是马） | 0.03 | 0.05 |
+| 水壶 + 马（测试对象是瓶子） | 0.04 | 0.01 |
+| 瓶子 + 马，与灯共线（测试对象是水壶） | 0.38 | 0.26 |
+| 三个一起 | 0.34 | **0.08** |
+
+三个物体一起用时的偏差从 0.34 降到 0.08；共线的那一对只从 0.38 降到 0.26。
 
 ![attic shadow maps, versions](assets/attic_shadow_maps_v2.jpg)
 
-*从正上方看的影子，每行一个测试对象（马、瓶子、水壶）。水壶一行：第一版的影子方向歪了，第二版歪得少一些，
-用了看得见的灯之后和真值一致。
+*从正上方看的影子，每行一个测试对象（马、瓶子、水壶）。水壶一行：第一版的影子方向歪了，第二版歪得少一些，仍然没有对上真值。
 Shadows seen from above; rows: horse, bottle, kettle held out.*
 
 这一小节的限制：
 
 - **水壶在第二版里只比 ComGS 探针版高 1.1 dB**，灯仍偏 0.26。搜索停下的位置和真实位置的拟合误差只差 1 %
   （0.00181 对 0.00183），两个共线的物体分不出这两个位置。
-- "看得见的灯"只在灯拍进了画面时可用；水壶一例的 24.5 略高于"上限"一栏，因为那一栏用的是测出来的影子图，它自己带噪声。
-- 第二版和"看得见的灯"没有合在一起测过；第二版没有在上面的虚拟桌面场景上重跑；7 种组合的表是第一版的，没有用第二版重跑。
+- 第二版要求至少两组照片（要互相比），只有一个物体时用不了。
+- 第二版没有在上面的虚拟桌面场景上重跑；7 种组合的表是第一版的，第二版只跑了其中 4 种（三对和三个一起）。
 - 下一节对 DINOv2 和 OpenVLA 的测试用的是第一版的画面，没有重跑。
 - 试过没用的：靠拟合误差判断灯有没有定准（共线的一对反而显得比定得准的两对更确定）；把灯改成竖直的灯管；
   让物体也挡住来自半球的环境光。
