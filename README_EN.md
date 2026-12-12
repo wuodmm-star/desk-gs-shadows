@@ -13,7 +13,7 @@ Middle: ours, shadows from the lights recovered from shadows. Right: ground trut
 Full video: [assets/compare_heldout.mp4](assets/compare_heldout.mp4).*
 
 **Status (2026-12-12):** the virtual test runs on one scene; one leave-one-object-out test was done on the public
-example of ComGS; real captures have not started; no paper is written.
+example of ComGS (two versions of the fit); real captures have not started; no paper is written.
 
 ## The problem
 
@@ -75,7 +75,7 @@ The ceiling light was split into two (the second one is 22 cm from the true posi
 
 - **Only one virtual scene and one public synthetic scene, no real photos.** This is the largest gap.
 - **The light position is not pinned down when the objects are in line with the light** (see the kettle case in the
-  attic scene below).
+  attic scene below; the second version of the fit reduces the offset from 0.38 to 0.26 and does not remove it).
 - **The objects themselves are the weak part.** An object scores 28 dB where it was captured and only 19 dB after it is
   moved (the baked-in shading is not relit correctly, the surfaces are blotchy). This part is planned to be replaced by
   an existing relightable object reconstruction ([ComGS](https://github.com/NJU-3DV/ComGS)); this project keeps only
@@ -108,7 +108,8 @@ once with traced shadows).
 *Held-out object: the bottle (lights fitted from the shadows of the kettle and the horse). Four-panel video:
 [assets/attic_bottle.mp4](assets/attic_bottle.mp4) (no shadow | ComGS | ours | ground truth).*
 
-PSNR of the shadow region on the table / dB:
+PSNR of the shadow region on the table / dB (**first version of the fit**; the picture and video above and the
+DINOv2 / OpenVLA tests in the next section use this version. The second version is at the end of this section):
 
 | Held-out object | No shadow | ComGS (probes) | ComGS (traced) | Recovered area lights | Upper bound: true shadow map | Recovered light to the visible oil lamp |
 |---|---|---|---|---|---|---|
@@ -132,7 +133,7 @@ Things to keep in mind when reading this table:
 - **The kettle case is no better.** The bottle and the horse used for the fit are almost in line with the oil lamp
   (their directions seen from the lamp differ by 0.1°), so the distance of the light along that line is not determined.
   The recovered light is off by 0.38 and the predicted shadow points in a visibly wrong direction (third row above).
-  The cause was worked out from the coordinates and has not yet been verified with a non-collinear placement.
+  This cause was later checked with the 7 combinations of objects (see "Improvements later the same day" below).
   Consequence for capturing: the objects should be spread out as seen from the light.
 - Only shadows on the single table plane are handled; ComGS shades arbitrary surfaces.
 - One scene, three objects.
@@ -142,6 +143,74 @@ Things to keep in mind when reading this table:
 - The "position of the visible oil lamp" is estimated from the surface points of the burnt-out pixels in the
   ground-truth pictures; it is not an annotation of the data set.
 - All scores were computed by this project; they are not numbers from the ComGS paper.
+
+### Improvements later the same day: where the bias comes from (2026-12-12)
+
+**The collinearity explanation was checked with combinations of objects.** With the first version of the fit, the
+lights were recovered from each of the 7 combinations of 1, 2 and 3 objects:
+
+| Objects used for the fit | Angle over which the objects spread, seen from the recovered light | Recovered light to the visible oil lamp |
+|---|---|---|
+| Bottle | 0° | 4.14 |
+| Kettle | 0° | 0.65 |
+| Horse | 0° | 3.48 |
+| Bottle + horse | 0° | 0.38 |
+| Bottle + kettle | 43° | 0.03 |
+| Kettle + horse | 38° | 0.07 |
+| All three | 31° | 0.34 |
+
+The four cases with 0° spread are all off; the two cases with about 40° spread land within 0.03–0.07. The angle needs
+no knowledge of the true light, so it can serve as a warning. With all three objects, however, it gives no warning and
+the light is still off by 0.34: besides the geometry, the fit itself is biased.
+
+**One source of the bias: errors of the picture of the scene without objects.** The table has a few highlights that
+are in the ground-truth pictures and missing in the Gaussian reconstruction of the empty scene. "True picture ÷ empty
+scene" therefore has extra patches there, at the same place in every picture set. They made up most of the fit error
+(with them removed it drops from 0.0086 to 0.0018), and the differences caused by moving the light were buried in it.
+
+**The second version of the fit** changes three things:
+
+1. The picture sets are **compared with each other**: for every table cell the mean over the picture sets is taken
+   off first, so whatever all sets share cancels.
+2. Every light is searched from 3 starting places and the best result is kept.
+3. The search may also move a light straight along the line from the light to the objects.
+
+Item 1 alone is not enough: used alone, the search stops half-way and two cases get worse (bottle 23.4, kettle 19.0).
+
+**A separate variant: when the lamp is visible in the pictures, use its place.** The place is taken from the surface
+points of the burnt-out pixels in the two picture sets used for the fit; the light is kept within 0.1 of it, and the
+shadows only decide its size, shape and strength. This variant uses one more condition, so it is listed separately.
+
+PSNR of the shadow region on the table / dB:
+
+| Held-out object | ComGS (probes) | ComGS (traced) | First version | **Second version (shadows only)** | First version + visible lamp | Upper bound: true shadow map |
+|---|---|---|---|---|---|---|
+| Horse | 20.6 | 22.0 | 27.4 | **27.3** | 27.3 | 27.6 |
+| Bottle | 18.6 | 20.9 | 26.0 | **28.0** | 27.7 | 29.5 |
+| Kettle | 20.2 | 18.6 | 20.0 | **21.3** | 24.5 | 24.3 |
+| Recovered light to the visible oil lamp (horse / bottle / kettle) | | | 0.03 / 0.04 / 0.38 | 0.05 / 0.01 / 0.26 | kept within 0.1 | |
+
+Whole-picture PSNR, mean of the three cases: first version 26.4, second version 26.5, with the visible lamp 26.6.
+
+![attic shadow maps, versions](assets/attic_shadow_maps_v2.jpg)
+
+*Shadows seen from above, one held-out object per row (horse, bottle, kettle). Kettle row: the shadow of the first
+version points in the wrong direction, the second version less so, and with the visible lamp it matches the truth.*
+
+Limits of this subsection:
+
+- **With the second version the kettle is only 1.1 dB above ComGS with probes**, and the light is still off by 0.26.
+  The fit error where the search stops and at the true place differ by 1 % (0.00181 against 0.00183); two collinear
+  objects cannot tell these two places apart.
+- The visible-lamp variant only applies when the lamp is in the pictures. Its 24.5 for the kettle is slightly above
+  the "upper bound" column because that column uses the measured shadow map, which has its own noise.
+- The second version and the visible lamp were not tested together; the second version was not re-run on the virtual
+  desk scene above; the table of 7 combinations is from the first version and was not repeated with the second.
+- The DINOv2 and OpenVLA tests in the next section use the pictures of the first version and were not re-run.
+- Tried without success: judging from the fit error whether the light is pinned down (the collinear pair looked more
+  certain than the two well-determined pairs); an upright tube instead of a disc as the light's shape; letting the
+  objects also block ambient light from a hemisphere.
+- Still one scene and three objects.
 
 ### Do models used by robots care whether the shadow is right? (2026-12-12)
 
