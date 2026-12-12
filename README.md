@@ -11,7 +11,9 @@
 > map. On the public example of ComGS (SynCom attic scene, lights fitted from two objects, a third object held out) the
 > shadow region scores 27.4 / 26.0 / 20.0 dB against 22.0 / 20.9 / 18.6 dB for ComGS with traced shadows: clearly
 > better on two objects, no better on the third, where the two fitting objects are in line with the lamp. The inputs
-> differ: ComGS sees only the empty scene, we also use the two extra captures.
+> differ: ComGS sees only the empty scene, we also use the two extra captures. Measured with DINOv2 features on whole
+> pictures the gain is small (distance to the true picture 122.9 without shadows, 123.4 ComGS traced, 117.4 ours, 114.3
+> with the true shadow map): shadows cover a small part of the picture.
 > This page records the state of the work, including what does not work yet. The capture / benchmark code is here;
 > the reconstruction and light-fitting code will be released with the paper.
 
@@ -128,6 +130,30 @@ Shadows seen from above, one held-out object per row; last column measured from 
   （平均误差 0.3–0.6 %），还原成线性光之后再求"真值 ÷ 没有物体的场景"。
 - "可见的油灯位置"是从真值图里过曝像素对应的表面点估计的，不是数据集的标注。
 - 所有分数都是本项目自己算的，不是 ComGS 论文里的数字。
+
+### 影子对不对，机器人用的视觉模型在乎吗（2026-12-12，进行中）
+
+同一批画面（三个测试对象 × 72 个视角），每个视角的各种画面只有影子不同，其余完全一样。
+用 DINOv2（base，很多机器人策略的视觉骨干）提取特征，量它和真值图特征的距离（1 − 余弦相似度，× 1000，按图块平均；越小越接近真值）：
+
+| 画面 | 距离（216 个视角的平均） | 95 % 区间 |
+|---|---|---|
+| 没有影子 | 122.9 | 118.6–127.5 |
+| ComGS（探针） | 124.5 | 120.1–129.1 |
+| ComGS（光线追踪） | 123.4 | 119.1–127.9 |
+| 顶棚网格灯 | 119.5 | 115.1–124.3 |
+| **反推的面光源** | **117.4** | 113.0–122.2 |
+| 上限：真实的影子图 | 114.3 | 110.0–119.1 |
+
+逐视角配对：本方法比 ComGS 光线追踪近 6.0（区间 5.2–6.8），90 % 的视角里更接近真值；比"没有影子"近 5.5，88 % 的视角里更接近。
+
+**结论：这是小改进。** 影子只占画面的一小块：影子区域里的画面质量差距很大（见上表，约 4 dB），
+但摊到整张图的特征上，从"没有影子"到"影子完全正确"一共只差 8.6（约 7 %），本方法拿回其中约 64 %。
+其余的距离来自高斯重建本身与真值图的差别，与影子无关。所以目前能说的是"影子区域明显更准，整张图的指标小幅提升"，
+不能说"显著提高了机器人感知的真实度"。
+
+这只是视觉特征，不是动作，画面里也没有机械臂。用一个公开的机器人策略模型（看图输出动作）做的同样比较正在进行，结果出来后补在这里，
+包括结果是"影子对动作没有可测的影响"的情况。
 
 ## 此前在真实照片上的结果（删除物体，早期的灯光模型）
 
