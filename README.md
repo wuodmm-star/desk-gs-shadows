@@ -13,7 +13,10 @@
 > better on two objects, no better on the third, where the two fitting objects are in line with the lamp. The inputs
 > differ: ComGS sees only the empty scene, we also use the two extra captures. Measured with DINOv2 features on whole
 > pictures the gain is small (distance to the true picture 122.9 without shadows, 123.4 ComGS traced, 117.4 ours, 114.3
-> with the true shadow map): shadows cover a small part of the picture.
+> with the true shadow map): shadows cover a small part of the picture. With an open robot policy (OpenVLA) the action
+> output moves about 21 % closer to its output on the true picture when the shadow is right; ours closes about 95 % of
+> that gap, ComGS 56-75 %, and the margin between the two is small (ours closer in 56-64 % of the views). No robot is in
+> the pictures and no task is executed.
 > This page records the state of the work, including what does not work yet. The capture / benchmark code is here;
 > the reconstruction and light-fitting code will be released with the paper.
 
@@ -131,7 +134,7 @@ Shadows seen from above, one held-out object per row; last column measured from 
 - "可见的油灯位置"是从真值图里过曝像素对应的表面点估计的，不是数据集的标注。
 - 所有分数都是本项目自己算的，不是 ComGS 论文里的数字。
 
-### 影子对不对，机器人用的视觉模型在乎吗（2026-12-12，进行中）
+### 影子对不对，机器人用的模型在乎吗（2026-12-12）
 
 同一批画面（三个测试对象 × 72 个视角），每个视角的各种画面只有影子不同，其余完全一样。
 用 DINOv2（base，很多机器人策略的视觉骨干）提取特征，量它和真值图特征的距离（1 − 余弦相似度，× 1000，按图块平均；越小越接近真值）：
@@ -152,8 +155,37 @@ Shadows seen from above, one held-out object per row; last column measured from 
 其余的距离来自高斯重建本身与真值图的差别，与影子无关。所以目前能说的是"影子区域明显更准，整张图的指标小幅提升"，
 不能说"显著提高了机器人感知的真实度"。
 
-这只是视觉特征，不是动作，画面里也没有机械臂。用一个公开的机器人策略模型（看图输出动作）做的同样比较正在进行，结果出来后补在这里，
-包括结果是"影子对动作没有可测的影响"的情况。
+**再用一个机器人策略模型量一次**（OpenVLA 7B，4 位量化；看一张图加一句指令，输出 7 维动作）。
+基准是它看真值图时输出的动作，量它看每种画面时输出的动作偏离多少（各维期望动作之差的平均，归一化单位 × 1000；
+两句指令"pick up the …""move the … to the right side of the table"的平均；216 个视角）。画面分别按整幅 16:9 和裁出中间 4:3 两种方式送入：
+
+| 画面 | 整幅画面 | 95 % 区间 | 裁成 4:3 | 95 % 区间 |
+|---|---|---|---|---|
+| 没有影子 | 187.3 | 175.7–198.4 | 191.4 | 179.6–203.3 |
+| ComGS（探针） | 157.8 | 148.4–167.2 | 159.2 | 150.7–168.1 |
+| ComGS（光线追踪） | 158.1 | 148.9–167.6 | 167.4 | 157.8–177.5 |
+| 顶棚网格灯 | 158.5 | 148.1–168.9 | 162.5 | 152.8–171.9 |
+| **反推的面光源** | **148.9** | 139.8–158.3 | **150.7** | 142.3–159.7 |
+| 上限：真实的影子图 | 147.6 | 138.7–156.4 | 148.7 | 140.5–157.1 |
+| 参照：相机挪到相邻视角 | 274.1 | 261.7–286.5 | 280.5 | 268.7–292.1 |
+
+逐视角配对（负数 = 本方法更接近真值）：对 ComGS 光线追踪 −9.2（区间 −15.6…−2.9）和 −16.7（−24.0…−9.1）；
+对 ComGS 探针 −8.9（−13.7…−3.8）和 −8.5（−14.3…−2.9）；本方法更接近真值的视角占 56–64 %。
+
+**能说的：**
+
+- **有没有影子，策略在乎。** 从"没有影子"到"影子完全正确"，动作偏差降了约 21–22 %（两种送入方式下区间都不含零）。
+- **本方法基本到了上限**：补回了这段差距的约 95 %；ComGS 补回 56–75 %。
+- **本方法对 ComGS 的优势是小的。** 平均值上两种送入方式都成立，但只在略多于一半的视角里更接近真值；
+  分物体看，整幅画面时马和瓶子两例与 ComGS 光线追踪没有差别（167 对 170，152 对 152），裁成 4:3 时三例都更接近。
+  所以结论是"策略明显在乎有没有一个大致正确的影子，对影子准到什么程度只是略微在乎"。
+
+**不能说的，和这个测试的硬伤：**
+
+- 画面里没有机械臂，也不执行任务：量的是策略输出被带偏多少，不是任务成功率。个别视角上模型输出的动作很极端，说明这些画面偏离它的训练数据。
+- 即使影子完全正确，偏差仍有约 148，超过相邻视角差距的一半：大头来自高斯重建与真值图的其他差别。
+- 一个模型、一个场景、三个物体。
+- 模型自己逐步生成的动作与本测试一次前向得到的动作，在 864 次里有 28 次不一致（数值上的近似平局）。
 
 ## 此前在真实照片上的结果（删除物体，早期的灯光模型）
 
