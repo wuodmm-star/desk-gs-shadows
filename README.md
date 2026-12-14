@@ -1,6 +1,7 @@
+🌐 **中文** | [日本語](README_JA.md) | [English](README_EN.md)
+
 # Desk-GS-Shadows：从影子反推灯光的可重排桌面高斯场景（研究进行中）
 
-[English README](README_EN.md) | [日本語 README](README_JA.md)
 
 > **English summary.** Ongoing research (started December 2026) on *re-arrangeable* tabletop scenes in 3D Gaussian
 > Splatting with physically consistent shadows. The capture is cheap and structured: the **empty desk** is recorded once,

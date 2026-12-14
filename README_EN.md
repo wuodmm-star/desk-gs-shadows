@@ -1,6 +1,7 @@
+🌐 [中文](README.md) | [日本語](README_JA.md) | **English**
+
 # Desk-GS-Shadows: re-arrangeable tabletop Gaussian scenes with lights recovered from shadows (research in progress)
 
-[中文版 README](README.md) | [日本語 README](README_JA.md)
 
 Ongoing research (started December 2026) on *re-arrangeable* tabletop scenes in 3D Gaussian Splatting with physically
 consistent shadows. This page records the state of the work, including what does not work yet. The capture / benchmark
